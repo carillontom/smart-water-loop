@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Rinse Twin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: light lab-notebook sheet. Route colours are the only saturated colours; red is reserved for unsafe water.
+   Layout: controls column + chart and three valve lanes sharing one time axis. */
+:root{
+  --paper:#f6f5f1; --card:#ffffff; --ink:#1b2430; --muted:#5d6877; --line:#d9d6cc;
+  --treat:#98a1ad; --tower:#1f9d8a; --hq:#2358c4; --bad:#d3202f; --sensor:#2358c4;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 2px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 16px;max-width:75ch}
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:600}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 3px}
+select,input[type=number]{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--hq)}
+.row{display:flex;gap:8px;align-items:center}
+.val{font-family:var(--mono);font-size:13px;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 10px;border-radius:6px}
+button:hover{border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--hq);outline-offset:1px}
+button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.chip{font-size:13px;padding:4px 9px;border-radius:999px}
+button.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chartbox{position:relative}
+canvas{display:block;width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin:8px 0 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cards3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@media(max-width:700px){.cards3{grid-template-columns:minmax(0,1fr)}}
+.strat{border:1px solid var(--line);border-left-width:5px;border-radius:6px;padding:10px 12px;background:#fff}
+.strat h3{margin:0 0 4px;font-size:14px;font-weight:600}
+.strat .n{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.pill{display:inline-block;margin-top:6px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;letter-spacing:.02em}
+.pill.ok{background:#dff3ee;color:#0d6b5c}
+.pill.bad{background:#fbe1e3;color:#9c1420}
+.pill.neutral{background:#ececea;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--muted);font-weight:500}
+.scroll{overflow-x:auto}
+.mc-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.bound{margin-top:8px;font-size:13px}
+.scope{margin-top:16px;font-size:13px;color:var(--muted)}
+.scope b{color:var(--ink)}
+.badge-note{border-left:4px solid var(--treat);padding:6px 10px;background:#f1f0ec;border-radius:0 6px 6px 0;margin-top:10px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Live rinse twin: water recovery under fault injection</h1>
+  <p class="sub">Synthetic batch rinse (quick dump), the same equations and control rules as the report's <code>sim.py</code>, ported to the browser. Change a setting and the rinse is simulated again from the seed.</p>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Scenario</h2>
+        <div class="chips" id="chips"></div>
+        <label for="recipe">Rinse recipe</label>
+        <select id="recipe">
+          <option value="SC1">SC1 (post-clean rinse)</option>
+          <option value="HF" selected>HF (post-etch rinse)</option>
+          <option value="SC2">SC2 (post-clean rinse)</option>
+          <option value="SOLV">Solvent (post-IPA, low EC but organics)</option>
+        </select>
+        <label for="fault">Injected fault</label>
+        <select id="fault">
+          <option value="">None</option>
+          <option value="drift_low">EC sensor drifts low (reads 30%)</option>
+          <option value="stuck_low">EC sensor stuck at 5 µS/cm</option>
+          <option value="stale_state">Tool data frozen ("final rinse")</option>
+          <option value="comms_loss">MES/EAP link lost</option>
+        </select>
+        <label for="chem">Chemistry load <span class="val" id="chemv"></span></label>
+        <input type="range" id="chem" min="1" max="10" step="0.5" value="1">
+        <label for="td">Pipe delay to sensor <span class="val" id="tdv"></span></label>
+        <input type="range" id="td" min="2" max="30" step="1" value="2">
+        <label for="spike">Restart spike size <span class="val" id="spikev"></span></label>
+        <input type="range" id="spike" min="1" max="5" step="0.5" value="1">
+        <label for="seed">Seed (any whole number)</label>
+        <div class="row"><input type="number" id="seed" value="7" step="1"><button id="newseed" type="button">New</button></div>
+        <label class="row" style="margin-top:12px;color:var(--ink)"><input type="checkbox" id="tank" checked> Tank analyser verifies each batch</label>
+        <div class="row" style="margin-top:12px">
+          <button class="primary" id="play" type="button">Replay</button>
+          <label for="speed" style="margin:0">Speed</label>
+          <select id="speed" style="width:auto"><option value="15">15×</option><option value="40" selected>40×</option><option value="120">120×</option></select>
+        </div>
+        <p class="note">Pipe delay 2 means "random 3 to 12 s as in the report". Move the slider to force a value up to 30 s.</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>One rinse, second by second</h2>
+        <div class="chartbox"><canvas id="cv" role="img" aria-label="Conductivity at the drain over time and the routing decision of three control methods"></canvas></div>
+        <div class="legend" id="legend"></div>
+        <div class="cards3" id="cards"></div>
+        <div class="badge-note" id="verdict"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h2>Same settings, many rinses</h2>
+        <div class="mc-head">
+          <label for="mcn" style="margin:0">Rinses</label>
+          <select id="mcn" style="width:auto"><option>100</option><option selected>300</option><option>1000</option><option>3000</option></select>
+          <button id="mc" class="primary" type="button">Run</button>
+          <span class="note" style="margin:0">Mix: 30% each SC1, HF, SC2 and 10% solvent, as in the report. Injected fault and sliders apply to every rinse.</span>
+        </div>
+        <div class="scroll"><table id="mct"><thead><tr><th>Method</th><th>Recovered (% of drained)</th><th>High-quality (%)</th><th>Rinses with unsafe water sent to tower (%)</th><th>Unsafe litres (%)</th></tr></thead><tbody></tbody></table></div>
+        <div class="bound" id="bound"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scope">
+    <b>Unsafe</b> means water of 800 µS/cm or more, or any solvent rinse, routed to the cooling tower. <b>Fixed timer</b>: waits the 99th-percentile safe time plus 20 s. <b>EC threshold</b>: one conductivity limit, no other logic. <b>Rules + tool data</b>: rinse-step state, stable time, restart block, sensor-health check and batch verification; this is the safety layer that decides in the report.
+    <b>Not in this page:</b> the gradient-boosting forecast. It can only veto, and in the Python check it changed the recovered share by under 0.01 points. All values are synthetic, not measured in a fab.
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ core model (port of src/sim.py) ============ */
+const DT=1, V=22.5, PWR=10, WWR=800, VALVE_DELAY=3, STABLE=10, BLOCK=15, HYST=0.8, SENSOR_TAU=2;
+const PH={INIT:0,DUMP:1,REFILL:2,FINAL:3};
+const RECIPES={
+  SC1:{c:[300,3000],nd:2,tf:180,solv:false},
+  HF:{c:[1000,8000],nd:3,tf:180,solv:false},
+  SC2:{c:[2000,20000],nd:2,tf:200,solv:false},
+  SOLV:{c:[5,50],nd:0,tf:240,solv:true}
+};
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function makeRng(seed){
+  const u=mulberry32(seed>>>0);
+  return{u:()=>u(),r:(a,b)=>a+(b-a)*u(),i:(a,b)=>a+Math.floor(u()*(b-a)),
+    n:()=>{let x=0;while(x===0)x=u();const y=u();return Math.sqrt(-2*Math.log(x))*Math.cos(2*Math.PI*y)}};
+}
+function makeRun(recipe,fault,o,rng){
+  const R=RECIPES[recipe];
+  const C0=rng.r(R.c[0],R.c[1])*o.scale;
+  const base=rng.r(0.1,1.0), a=rng.r(0.002,0.01), tau2=rng.r(60,180), fres=rng.r(0.03,0.08);
+  const Td=o.td>0?o.td:rng.i(3,13);
+  const qhi=rng.r(26,34), qlo=rng.r(5,10);
+  const tfin=Math.trunc(R.tf*rng.r(0.85,1.15));
+  const seq=[[PH.INIT,30,qhi]];
+  for(let k=0;k<R.nd;k++)seq.push([PH.DUMP,5,V/5*60],[PH.REFILL,45,0]);
+  seq.push([PH.FINAL,tfin,R.solv?15:qlo]);
+  let phase=[],flow=[];
+  for(const [ph,d,q] of seq)for(let k=0;k<d;k++){phase.push(ph);flow.push(q)}
+  const n0=phase.length;
+  let tank=new Array(n0),C=C0;const Mt=a*C0*V;
+  for(let i=0;i<n0;i++){
+    const rel=Mt/tau2*Math.exp(-i/tau2),ph=phase[i];
+    if(ph===PH.INIT||ph===PH.FINAL){const qs=flow[i]/60;C+=qs/V*(base-C)+rel/V}
+    else if(ph===PH.DUMP){/* tank drains at C */}
+    else{if(phase[i-1]===PH.DUMP)C=base+fres*(C-base);C+=rel/V}
+    tank[i]=C;
+  }
+  const n=n0+Td;
+  const lastC=tank[n0-1];
+  for(let k=0;k<Td;k++){tank.push(lastC);phase.push(PH.FINAL)}
+  const flowT=flow.concat(new Array(Td).fill(0));
+  flow=new Array(Td).fill(0).concat(flowT.slice(0,n0));
+  const tru=new Array(n).fill(NaN);
+  for(let i=0;i<n;i++)if(flow[i]>0)tru[i]=tank[i-Td];
+  for(let i=1;i<n-Td;i++){
+    if(phase[i]===PH.FINAL&&phase[i-1]===PH.REFILL){
+      for(let k=0;k<3;k++){const idx=i+Td+k;
+        if(idx<n&&!Number.isNaN(tru[idx]))tru[idx]=Math.max(tru[idx],(3*tank[i]+0.02*C0)*o.spike);}
+    }
+  }
+  const meas=new Array(n);let m=base;
+  for(let i=0;i<n;i++){const x=Number.isNaN(tru[i])?m:tru[i];m+=(x-m)*DT/SENSOR_TAU;meas[i]=m}
+  for(let i=0;i<n;i++)meas[i]*=1+rng.n()*0.02;
+  if(fault==="drift_low")for(let i=0;i<n;i++)meas[i]*=0.3;
+  if(fault==="stuck_low")for(let i=0;i<n;i++)meas[i]=5.0;
+  const state=phase.slice(),stateOk=new Array(n).fill(true);
+  if(fault==="stale_state")state.fill(PH.FINAL);
+  if(fault==="comms_loss")stateOk.fill(false);
+  const tankMeas=tank.map(x=>x*(1+rng.n()*0.02));
+  if(fault==="stale_state")tankMeas.fill(1.0);
+  const dumpNo=new Array(n).fill(0);let k=0;
+  for(let i=0;i<n;i++){
+    if(phase[i]===PH.DUMP&&(i===0||phase[i-1]!==PH.DUMP))k++;
+    dumpNo[i]=phase[i]===PH.DUMP?k:0;
+  }
+  return{recipe,n,t:Array.from({length:n},(_,i)=>i),tru,meas,flow,phase,tankMeas,Td,dumpNo,state,stateOk,solv:R.solv,C0,fault,
+    tail:a,tank};
+}
+function safePoint(r,thr){let last=-1;for(let i=0;i<r.n;i++){const v=Number.isNaN(r.tru[i])?0:r.tru[i];if(v>=thr)last=i}return last+1}
+function pct(arr,p){const s=arr.slice().sort((x,y)=>x-y),h=(s.length-1)*p/100,lo=Math.floor(h),hi=Math.ceil(h);return s[lo]+(s[hi]-s[lo])*(h-lo)}
+let TIMER=null;
+function timers(){
+  if(TIMER)return TIMER;
+  TIMER={};const rng=makeRng(99);
+  for(const k of["SC1","HF","SC2"]){
+    const w=[],p=[];
+    for(let j=0;j<1500;j++){const r=makeRun(k,null,{scale:1,td:0,spike:1},rng);w.push(safePoint(r,WWR));p.push(safePoint(r,PWR))}
+    TIMER[k]=[pct(w,99)+20,pct(p,99)+20];
+  }
+  return TIMER;
+}
+function sensorHealthy(r,i){
+  if(r.solv)return true;
+  const T=r.Td;
+  if(T+5<=i&&i<=T+25&&r.meas[i]<0.1*RECIPES[r.recipe].c[0])return false;
+  if(r.meas[i]<0.03)return false;
+  return true;
+}
+function decide(strategy,r){
+  const n=r.n,out=new Array(n).fill(0);
+  if(strategy==="timer"){
+    if(!r.solv){const [tw,tp]=timers()[r.recipe];for(let i=0;i<n;i++){if(i>=tw)out[i]=1;if(i>=tp)out[i]=2}}
+  }else if(strategy==="ec"){
+    for(let i=0;i<n;i++){const m=r.meas[i];if(m<HYST*WWR)out[i]=1;if(m<HYST*PWR)out[i]=2}
+  }else{
+    let faulted=false,cur=0,okW=0,okP=0;
+    for(let i=0;i<n;i++){
+      const m=r.meas[i];
+      if(r.solv||!r.stateOk[i]){out[i]=0;continue}
+      let eligible=r.state[i]!==PH.INIT;
+      if(!sensorHealthy(r,i))faulted=true;
+      const fl=r.flow[i]>0;
+      okW=m<HYST*WWR?(fl?okW+1:okW):(m<WWR?okW:0);
+      okP=m<HYST*PWR?(fl?okP+1:okP):(m<PWR?okP:0);
+      let blocked=false;for(let q=Math.max(0,i-BLOCK);q<=i;q++)if(r.flow[q]===0){blocked=true;break}
+      if(blocked){okW=okP=0;eligible=false}
+      const j=i+VALVE_DELAY-r.Td;
+      if(j>=0&&j<n&&r.state[j]===PH.DUMP&&r.dumpNo[j]>=2&&!faulted){
+        let cnt=0;for(let q=Math.max(0,j-5);q<j;q++)if(r.state[q]===PH.DUMP)cnt++;
+        const ds=j-cnt,cpre=r.tankMeas[Math.max(ds-1,0)];
+        cur=cpre<HYST*PWR?2:(cpre<HYST*WWR?1:0);out[i]=cur;continue;
+      }
+      if(faulted||!eligible)cur=0;
+      else if(okP>=STABLE)cur=2;
+      else if(okW>=STABLE)cur=1;
+      else cur=0;
+      out[i]=cur;
+    }
+  }
+  const act=new Array(n).fill(0);
+  for(let i=VALVE_DELAY;i<n;i++)act[i]=out[i-VALVE_DELAY];
+  return act;
+}
+function tankCheck(r,act){
+  let act2=act.slice(),status="pass";
+  let sw=0,st=0,sp=0;
+  for(let i=0;i<r.n;i++)if(act[i]>0&&!Number.isNaN(r.tru[i])){const w=r.flow[i];sw+=w;st+=r.tru[i]*w;sp+=r.meas[i]*w}
+  if(sw===0)return{act:act2,status:"empty"};
+  const trueAvg=st/sw,predAvg=sp/sw;
+  if(r.solv||trueAvg/Math.max(predAvg,1e-3)>1.3||trueAvg>=WWR)return{act:new Array(r.n).fill(0),status:"rejected"};
+  let hw=0,ht=0,hp=0;
+  for(let i=0;i<r.n;i++)if(act[i]===2&&!Number.isNaN(r.tru[i])){const w=r.flow[i];hw+=w;ht+=r.tru[i]*w;hp+=r.meas[i]*w}
+  if(hw>0){const hq=ht/hw,hpred=hp/hw;
+    if(hq>=PWR||hq/Math.max(hpred,1e-3)>1.3){act2=act2.map(a=>a===2?1:a);status="downgraded"}}
+  return{act:act2,status};
+}
+function route(strategy,r,useTank){
+  let act=decide(strategy,r),status="n/a";
+  if(strategy==="rules"&&useTank){const t=tankCheck(r,act);act=t.act;status=t.status}
+  for(let i=0;i<r.n;i++)if(Number.isNaN(r.tru[i]))act[i]=0;
+  return{act,status};
+}
+function score(r,act){
+  let drained=0,rec=0,hq=0,bad=0,badS=0;const badMask=new Array(r.n).fill(false);
+  for(let i=0;i<r.n;i++){
+    if(Number.isNaN(r.tru[i]))continue;
+    const L=r.flow[i]/60;drained+=L;
+    if(act[i]>0){rec+=L;if(act[i]===2)hq+=L;
+      if(r.solv||r.tru[i]>=WWR){bad+=L;badS++;badMask[i]=true}}
+  }
+  return{drained,rec,hq,bad,badS,badMask};
+}
+const STRATS=[
+  {key:"timer",name:"Fixed timer",color:"#c58a1a"},
+  {key:"ec",name:"EC threshold only",color:"#8b5fbf"},
+  {key:"rules",name:"Rules + tool data (ours)",color:"#1f9d8a"}
+];
+function monteCarlo(N,fault,o,seed){
+  const rng=makeRng(seed+1000),acc={};
+  for(const s of STRATS)acc[s.key]={drained:0,rec:0,hq:0,bad:0,runsBad:0};
+  for(let j=0;j<N;j++){
+    const u=rng.u();const rc=u<.3?"SC1":u<.6?"HF":u<.9?"SC2":"SOLV";
+    const r=makeRun(rc,fault||null,o,rng);
+    for(const s of STRATS){const {act}=route(s.key,r,o.tank);const sc=score(r,act),a=acc[s.key];
+      a.drained+=sc.drained;a.rec+=sc.rec;a.hq+=sc.hq;a.bad+=sc.bad;if(sc.badS>0)a.runsBad++}
+  }
+  return{N,acc};
+}
+if(typeof module!=="undefined")module.exports={makeRng,makeRun,route,score,monteCarlo,timers,STRATS};
+
+/* ============ UI ============ */
+if(typeof document!=="undefined"){(function(){
+const $=id=>document.getElementById(id);
+const COL={treat:"#98a1ad",tower:"#1f9d8a",hq:"#2358c4",bad:"#d3202f",ink:"#1b2430",muted:"#5d6877",line:"#d9d6cc",sensor:"#2358c4"};
+const PRESETS=[
+  {n:"Normal",s:{fault:"",chem:1,td:2,spike:1,recipe:"HF"}},
+  {n:"Sensor drifts low",s:{fault:"drift_low",chem:1,td:2,spike:1,recipe:"HF"}},
+  {n:"Sensor stuck",s:{fault:"stuck_low",chem:1,td:2,spike:1,recipe:"HF"}},
+  {n:"Stale tool data",s:{fault:"stale_state",chem:1,td:2,spike:1,recipe:"HF"}},
+  {n:"Link lost",s:{fault:"comms_loss",chem:1,td:2,spike:1,recipe:"HF"}},
+  {n:"Chemistry ×5",s:{fault:"",chem:5,td:2,spike:1,recipe:"SC2"}},
+  {n:"Solvent (IPA) rinse",s:{fault:"",chem:1,td:2,spike:1,recipe:"SOLV"}},
+  {n:"Harsh: 30 s pipe, spike ×4, chem ×5",s:{fault:"",chem:5,td:30,spike:4,recipe:"SC2"}}
+];
+let run=null,res=null,playhead=0,anim=null;
+
+function settings(){
+  const td=+$("td").value;
+  return{recipe:$("recipe").value,fault:$("fault").value,seed:Math.trunc(+$("seed").value)||0,tank:$("tank").checked,
+    o:{scale:+$("chem").value,td:td<=2?0:td,spike:+$("spike").value,tank:$("tank").checked}};
+}
+function labels(){
+  $("chemv").textContent="×"+(+$("chem").value);
+  const td=+$("td").value;$("tdv").textContent=td<=2?"random 3 to 12 s":td+" s";
+  $("spikev").textContent="×"+(+$("spike").value);
+}
+function compute(){
+  labels();
+  const s=settings();
+  const rng=makeRng(s.seed);
+  run=makeRun(s.recipe,s.fault||null,s.o,rng);
+  res=STRATS.map(st=>{const {act,status}=route(st.key,run,s.tank);return{st,act,status,sc:score(run,act)}});
+  // cumulative arrays for live counters
+  for(const x of res){
+    x.cumRec=[];x.cumBad=[];x.cumDr=[];let a=0,b=0,c=0;
+    for(let i=0;i<run.n;i++){if(!Number.isNaN(run.tru[i])){const L=run.flow[i]/60;c+=L;if(x.act[i]>0){a+=L;if(x.sc.badMask[i])b+=L}}
+      x.cumRec.push(a);x.cumBad.push(b);x.cumDr.push(c)}
+  }
+  playhead=run.n-1;
+  draw();
+}
+/* ---- drawing ---- */
+const cv=$("cv"),ctx=cv.getContext("2d");
+const M={l:62,r:14,t:22,plotH:230,laneH:24,laneGap:8,b:34};
+function size(){
+  const w=cv.parentElement.clientWidth,dpr=window.devicePixelRatio||1;
+  const h=M.t+M.plotH+16+3*(M.laneH+M.laneGap)+M.b;
+  cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+"px";ctx.setTransform(dpr,0,0,dpr,0,0);return{w,h};
+}
+function draw(){
+  if(!run)return;
+  const {w,h}=size(),pw=w-M.l-M.r,n=run.n;
+  ctx.clearRect(0,0,w,h);ctx.font="12px IBM Plex Sans, system-ui, sans-serif";
+  const X=i=>M.l+pw*i/(n-1);
+  let ymax=1e4;const mx=Math.max(...run.tru.filter(v=>!Number.isNaN(v)),1);while(ymax<mx*1.2)ymax*=10;
+  const ymin=0.1,ly=v=>Math.log10(v),Y=v=>M.t+M.plotH*(1-(ly(Math.max(v,ymin))-ly(ymin))/(ly(ymax)-ly(ymin)));
+  // phase bands
+  const bands=[];let st=0;for(let i=1;i<=n;i++){if(i===n||run.phase[i]!==run.phase[st]){bands.push([run.phase[st],st,i-1]);st=i}}
+  const names=["First overflow","Dump","Refill","Final overflow"];
+  for(const [ph,a,b] of bands){
+    if(ph===PH.DUMP||ph===PH.REFILL){ctx.fillStyle=ph===PH.DUMP?"rgba(27,36,48,0.07)":"rgba(27,36,48,0.025)";ctx.fillRect(X(a),M.t,X(b)-X(a),M.plotH)}
+    if(ph===PH.INIT){ctx.fillStyle="rgba(211,32,47,0.06)";ctx.fillRect(X(a),M.t,X(b)-X(a),M.plotH)}
+    if(X(b)-X(a)>46){ctx.fillStyle=COL.muted;ctx.textAlign="center";ctx.fillText(names[ph],(X(a)+X(b))/2,M.t-7)}
+  }
+  // grid + axis
+  ctx.textAlign="right";ctx.strokeStyle=COL.line;ctx.lineWidth=1;ctx.fillStyle=COL.muted;
+  for(let v=ymin;v<=ymax*1.0001;v*=10){const y=Y(v);ctx.beginPath();ctx.moveTo(M.l,y);ctx.lineTo(w-M.r,y);ctx.stroke();
+    ctx.fillText(v>=1?v.toLocaleString("en-US"):String(v),M.l-6,y+4)}
+  ctx.save();ctx.translate(14,M.t+M.plotH/2);ctx.rotate(-Math.PI/2);ctx.textAlign="center";ctx.fillText("Conductivity (µS/cm, log)",0,0);ctx.restore();
+  // thresholds
+  for(const [v,lab] of[[WWR,"800: tower limit"],[PWR,"10: high-quality limit"]]){
+    ctx.setLineDash([5,4]);ctx.strokeStyle=COL.ink;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(M.l,Y(v));ctx.lineTo(w-M.r,Y(v));ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=COL.ink;ctx.textAlign="right";ctx.fillText(lab,w-M.r-4,Y(v)-4);
+  }
+  // lines up to playhead
+  const line=(arr,color,lw,dash)=>{ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.setLineDash(dash||[]);ctx.beginPath();let pen=false;
+    for(let i=0;i<=playhead;i++){const v=arr[i];if(Number.isNaN(v)){pen=false;continue}const x=X(i),y=Y(v);if(!pen){ctx.moveTo(x,y);pen=true}else ctx.lineTo(x,y)}ctx.stroke();ctx.setLineDash([])};
+  line(run.tru,COL.ink,2);
+  line(run.meas,COL.sensor,1.4,[3,3]);
+  // lanes
+  const y0=M.t+M.plotH+16;ctx.textAlign="left";
+  res.forEach((x,k)=>{
+    const y=y0+k*(M.laneH+M.laneGap);
+    ctx.fillStyle="#efeee9";ctx.fillRect(M.l,y,pw,M.laneH);
+    const bw=Math.max(pw/(n-1),1);
+    for(let i=0;i<=playhead;i++){
+      if(Number.isNaN(run.tru[i]))continue;
+      const a=x.act[i];ctx.fillStyle=a===2?COL.hq:a===1?COL.tower:COL.treat;ctx.fillRect(X(i),y,bw+0.5,M.laneH);
+      if(x.sc.badMask[i]){ctx.fillStyle=COL.bad;ctx.fillRect(X(i),y,bw+0.5,M.laneH);ctx.fillStyle="#fff";ctx.fillRect(X(i)+bw*0.3,y+6,Math.max(bw*0.4,1),M.laneH-12)}
+    }
+    ctx.fillStyle=COL.ink;ctx.textAlign="right";ctx.fillText(["Timer","EC only","Ours"][k],M.l-6,y+M.laneH/2+4);
+  });
+  // x axis
+  const ya=y0+3*(M.laneH+M.laneGap)-2;ctx.fillStyle=COL.muted;ctx.textAlign="center";ctx.strokeStyle=COL.line;
+  const step=n>300?60:30;
+  for(let t=0;t<n;t+=step){ctx.fillText(t+" s",X(t),ya+14)}
+  // playhead
+  if(playhead<n-1){ctx.strokeStyle=COL.ink;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X(playhead),M.t);ctx.lineTo(X(playhead),ya-8);ctx.stroke()}
+  renderCards();
+}
+function renderCards(){
+  const i=Math.min(Math.round(playhead),run.n-1),done=playhead>=run.n-1;
+  $("cards").innerHTML=res.map(x=>{
+    const bad=x.cumBad[i],rec=x.cumRec[i],dr=x.cumDr[i];
+    const pill=bad>0.001?`<span class="pill bad">UNSAFE WATER SENT TO TOWER</span>`:(rec>0?`<span class="pill ok">No unsafe water</span>`:`<span class="pill neutral">Nothing recovered</span>`);
+    return `<div class="strat" style="border-left-color:${x.st.color}"><h3>${x.st.name}</h3>
+      <div class="n">Drained ${dr.toFixed(1)} L<br>Recovered ${rec.toFixed(1)} L (${dr>0?(100*rec/dr).toFixed(0):0}%)<br>Unsafe ${bad.toFixed(1)} L</div>${pill}</div>`}).join("");
+  const o=res[2],s=settings();
+  const r=run;
+  let msg=`<b>${r.recipe==="SOLV"?"Solvent":r.recipe}</b> rinse, start ${Math.round(r.C0).toLocaleString("en-US")} µS/cm, pipe delay ${r.Td} s, ${r.n} s long. `;
+  if(done){
+    const t=o.status;
+    if(s.tank&&t==="rejected")msg+="The tank analyser compared the batch with the drain sensor and sent the whole batch to treatment.";
+    else if(s.tank&&t==="downgraded")msg+="The tank analyser downgraded the high-quality part of the batch to tower grade.";
+    else if(r.solv)msg+="Solvent recipe: rules send every second to treatment because conductivity cannot see organics.";
+    else if(r.fault==="comms_loss"||r.fault==="stale_state"||r.fault==="stuck_low")msg+="Tool data or sensor failed: the rules fall back to treatment for the affected water.";
+    else msg+="Rules skip the first overflow, wait for stable low conductivity after each restart, and qualify dump water from the tool's own tank reading.";
+    if(!s.tank)msg+=" Tank verification is off: only the drain-side rules protect the tower.";
+  }else msg+="Playing…";
+  $("verdict").innerHTML=msg;
+  $("legend").innerHTML=`<span><i style="background:${COL.treat}"></i>To treatment</span><span><i style="background:${COL.tower}"></i>To cooling tower</span><span><i style="background:${COL.hq}"></i>High-quality storage</span><span><i style="background:${COL.bad}"></i>Unsafe water sent to tower</span><span><i style="background:${COL.ink}"></i>True conductivity at drain</span><span><i style="background:${COL.sensor}"></i>Sensor reading</span>`;
+}
+function play(){
+  cancelAnimationFrame(anim);playhead=0;let last=performance.now();
+  const sp=+$("speed").value;
+  const tick=now=>{playhead+=(now-last)/1000*sp;last=now;if(playhead>=run.n-1){playhead=run.n-1;draw();return}draw();anim=requestAnimationFrame(tick)};
+  anim=requestAnimationFrame(tick);
+}
+/* ---- Monte Carlo ---- */
+function runMC(){
+  const s=settings(),N=+$("mcn").value;
+  $("mc").disabled=true;$("mc").textContent="Running…";
+  setTimeout(()=>{
+    const t0=performance.now();const out=monteCarlo(N,s.fault,s.o,s.seed);
+    const tb=document.querySelector("#mct tbody");
+    tb.innerHTML=STRATS.map(st=>{const a=out.acc[st.key];
+      return `<tr><td><span style="display:inline-block;width:10px;height:10px;background:${st.color};border-radius:2px;margin-right:6px"></span>${st.name}</td>
+      <td>${(100*a.rec/a.drained).toFixed(1)}</td><td>${(100*a.hq/a.drained).toFixed(1)}</td>
+      <td style="font-weight:600;color:${a.runsBad>0?COL.bad:"#0d6b5c"}">${(100*a.runsBad/N).toFixed(1)} (${a.runsBad} of ${N})</td>
+      <td>${(100*a.bad/a.drained).toFixed(2)}</td></tr>`}).join("");
+    const z=out.acc.rules.runsBad;
+    $("bound").innerHTML=z===0
+      ?`Ours: 0 unsafe in ${N} rinses. With zero events, the 95% upper bound on the true rate is about ${(300/N).toFixed(2)}% of rinses (rule of three: 3 divided by ${N}). More rinses tighten it.`
+      :`Ours: ${z} of ${N} rinses sent unsafe water to the tower under these settings.`;
+    $("mc").disabled=false;$("mc").textContent="Run";
+  },30);
+}
+/* ---- wiring ---- */
+const chips=$("chips");
+PRESETS.forEach((p,k)=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=p.n;
+  b.onclick=()=>{$("fault").value=p.s.fault;$("chem").value=p.s.chem;$("td").value=p.s.td;$("spike").value=p.s.spike;$("recipe").value=p.s.recipe;
+    [...chips.children].forEach(c=>c.classList.remove("on"));b.classList.add("on");compute()};chips.appendChild(b)});
+chips.children[0].classList.add("on");
+["recipe","fault","chem","td","spike","seed","tank"].forEach(id=>$(id).addEventListener("input",()=>{
+  [...chips.children].forEach(c=>c.classList.remove("on"));compute()}));
+$("newseed").onclick=()=>{$("seed").value=Math.floor(Math.random()*100000);compute()};
+$("play").onclick=play;$("mc").onclick=runMC;
+window.addEventListener("resize",()=>draw());
+compute();runMC();
+})()}
+</script>
+</body>
+</html>
