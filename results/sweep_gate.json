@@ -1,0 +1,38 @@
+{
+ "time": {
+  "Rules (inferred stage)": {
+   "recovered_pct": 17.8,
+   "hq_pct": 11.2,
+   "runs_unsafe_pct": 0.0
+  },
+  "Proposed (inferred stage)": {
+   "recovered_pct": 17.8,
+   "hq_pct": 11.2,
+   "runs_unsafe_pct": 0.0
+  }
+ },
+ "flow": {
+  "Rules (inferred stage)": {
+   "recovered_pct": 19.8,
+   "hq_pct": 11.2,
+   "runs_unsafe_pct": 0.0
+  },
+  "Proposed (inferred stage)": {
+   "recovered_pct": 19.8,
+   "hq_pct": 11.2,
+   "runs_unsafe_pct": 0.0
+  }
+ },
+ "none": {
+  "Rules (inferred stage)": {
+   "recovered_pct": 19.8,
+   "hq_pct": 11.2,
+   "runs_unsafe_pct": 0.0
+  },
+  "Proposed (inferred stage)": {
+   "recovered_pct": 19.8,
+   "hq_pct": 11.2,
+   "runs_unsafe_pct": 0.0
+  }
+ }
+}

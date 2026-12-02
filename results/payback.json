@@ -1,0 +1,74 @@
+[
+ {
+  "tanks": 10,
+  "batches_per_day": 96,
+  "water_value_vnd_m3": 31000,
+  "m3_per_tank_yr": 1620.0,
+  "capex_bn_vnd": 4.95,
+  "net_saving_M_vnd_yr": 104,
+  "payback_yr": 47.8
+ },
+ {
+  "tanks": 20,
+  "batches_per_day": 96,
+  "water_value_vnd_m3": 31000,
+  "m3_per_tank_yr": 1620.0,
+  "capex_bn_vnd": 7.0,
+  "net_saving_M_vnd_yr": 357,
+  "payback_yr": 19.6
+ },
+ {
+  "tanks": 40,
+  "batches_per_day": 96,
+  "water_value_vnd_m3": 31000,
+  "m3_per_tank_yr": 1620.0,
+  "capex_bn_vnd": 11.12,
+  "net_saving_M_vnd_yr": 864,
+  "payback_yr": 12.9
+ },
+ {
+  "tanks": 80,
+  "batches_per_day": 96,
+  "water_value_vnd_m3": 31000,
+  "m3_per_tank_yr": 1620.0,
+  "capex_bn_vnd": 19.34,
+  "net_saving_M_vnd_yr": 1879,
+  "payback_yr": 10.3
+ },
+ {
+  "tanks": 40,
+  "batches_per_day": 48,
+  "water_value_vnd_m3": 31000,
+  "m3_per_tank_yr": 810.0,
+  "capex_bn_vnd": 11.12,
+  "net_saving_M_vnd_yr": -43,
+  "payback_yr": null
+ },
+ {
+  "tanks": 40,
+  "batches_per_day": 144,
+  "water_value_vnd_m3": 31000,
+  "m3_per_tank_yr": 2430.0,
+  "capex_bn_vnd": 11.12,
+  "net_saving_M_vnd_yr": 1772,
+  "payback_yr": 6.3
+ },
+ {
+  "tanks": 80,
+  "batches_per_day": 144,
+  "water_value_vnd_m3": 31000,
+  "m3_per_tank_yr": 2430.0,
+  "capex_bn_vnd": 19.34,
+  "net_saving_M_vnd_yr": 3693,
+  "payback_yr": 5.2
+ },
+ {
+  "tanks": 40,
+  "batches_per_day": 96,
+  "water_value_vnd_m3": 50000,
+  "m3_per_tank_yr": 1620.0,
+  "capex_bn_vnd": 11.12,
+  "net_saving_M_vnd_yr": 2096,
+  "payback_yr": 5.3
+ }
+]

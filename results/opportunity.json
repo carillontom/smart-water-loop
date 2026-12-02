@@ -1,0 +1,72 @@
+{
+ "opp": [
+  {
+   "id": "A",
+   "name": "HF batch bench cluster",
+   "tanks": 16,
+   "L_rec": 64.22689851457316,
+   "cycles": 144,
+   "data": "Yes",
+   "capex_bn": 6.182878,
+   "m3": 54012.252574815444,
+   "score": 0.27080913286972164,
+   "net_M": 1042.3430720948325,
+   "payback": 5.931711128058883
+  },
+  {
+   "id": "B",
+   "name": "RCA batch bench cluster (SC1/SC2)",
+   "tanks": 16,
+   "L_rec": 45.478707402249846,
+   "cycles": 144,
+   "data": "Yes",
+   "capex_bn": 6.182878,
+   "m3": 38245.77377699603,
+   "score": 0.191758431443557,
+   "net_M": 600.8816657558888,
+   "payback": 10.289676574208915
+  },
+  {
+   "id": "C",
+   "name": "RCA batch bench cluster",
+   "tanks": 8,
+   "L_rec": 45.478707402249846,
+   "cycles": 96,
+   "data": "Yes",
+   "capex_bn": 4.538638,
+   "m3": 12748.591258998675,
+   "score": 0.08707597500152224,
+   "net_M": 46.9605552519629,
+   "payback": 96.64787768475736
+  },
+  {
+   "id": "D",
+   "name": "RCA batch bench, no rinse-step data",
+   "tanks": 8,
+   "L_rec": 20.16623997082502,
+   "cycles": 96,
+   "data": "No",
+   "capex_bn": 4.538638,
+   "m3": 5653.00038862167,
+   "score": 0.03861136579900661,
+   "net_M": -151.71598911859326,
+   "payback": null
+  },
+  {
+   "id": "E",
+   "name": "Isolated RCA bench, low utilisation",
+   "tanks": 4,
+   "L_rec": 45.478707402249846,
+   "cycles": 48,
+   "data": "Yes",
+   "capex_bn": 3.716518,
+   "m3": 3187.1478147496687,
+   "score": 0.02658444873864185,
+   "net_M": -140.75986118700928,
+   "payback": null
+  }
+ ],
+ "rca_full": 45.478707402249846,
+ "rca_min": 20.16623997082502,
+ "hf_full": 64.22689851457316
+}
